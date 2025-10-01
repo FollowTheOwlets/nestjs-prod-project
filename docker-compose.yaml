@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_ZIPKIN_HOST_PORT: 9411
+      COLLECTOR_OTLP_ENABLED: 'true'
+    ports:
+      - '6831:6831/udp' # Thrift UDP (agent)
+      - '6832:6832/udp' # Thrift UDP (agent)
+      - '5778:5778' # Configuration (agent)
+      - '16686:16686' # Jaeger UI
+      - '4317:4317' # OTLP gRPC
+      - '4318:4318' # OTLP HTTP
+      - '14250:14250' # Collector gRPC
+      - '14268:14268' # Collector HTTP
+      - '14269:14269' # Collector Admin
+      - '9411:9411' # Zipkin
+    restart: unless-stopped
+    volumes:
+      - ./data/jaeger:/tmp
+
+  postgres:
+    image: postgres
+    environment:
+      - POSTGRES_PASSWORD=mypassword
+      - POSTGRES_USER=myuser
+      - POSTGRES_DB=default_nest_database
+    ports:
+      - '5433:5432'
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@domain.com
+      PGADMIN_DEFAULT_PASSWORD: adminpassword
+    ports:
+      - '8080:80'
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+
+  mongo:
+    image: 'mongo:latest'
+    ports:
+      - '27017:27017'
+    volumes:
+      - ./data/mongo:/data/db
+    environment:
+      - MONGODB_DATABASE=db_billing_navigator
+    restart: unless-stopped
+
+  mongo-express:
+    image: mongo-express:latest
+    ports:
+      - '8081:8081'
+    environment:
+      # подключаемся к сервису mongodb по его имени в сети
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_MONGODB_PORT: 27017
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: secret
+      ME_CONFIG_MONGODB_ADMINUSERNAME: ''      # если у вас нет аутентификации, оставьте пустым
+      ME_CONFIG_MONGODB_ADMINPASSWORD: ''
+      ME_CONFIG_MONGODB_AUTH_DATABASE: 'db_billing_navigator'
+      ME_CONFIG_OPTIONS_EDITORTHEME: 'default'
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  redis:
+    image: redis/redis-stack:latest
+    volumes:
+      - ./data/redis:/data
+    environment:
+      REDIS_ARGS: "--requirepass redispass"
+    ports:
+      - '6379:6379'

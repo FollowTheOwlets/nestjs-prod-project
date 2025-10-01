@@ -1,0 +1,116 @@
+app:
+  profile: <%= process.env.NODE_ENV %>
+  name: <%= process.env.SERVICE_NAME %>
+  host: <%= process.env.HOST %>
+  is-stend: <%= process.env.IS_STEND %>
+
+http:
+  port: <%= process.env.PORT || 3000 %>
+
+service:
+  system:
+    headers:
+      x-service-name: 'billing-navigator'
+  logging:
+    dev: <%= process.env.LOGGING_DEV || 'log,debug,warn,error,fatal' %>
+    prod: <%= process.env.LOGGING_PROD || 'log' %>
+  outbox:
+    max-retry-count: 5 # сколько попыток отправки до мягкого удаления
+  default-templates:
+    act: <%= process.env.ACT_DEFAULT_TEMPLATE || 'act-default-template.docx' %>
+    offer: <%= process.env.OFFER_DEFAULT_TEMPLATE || 'offer-default-template.docx' %>
+    report: <%= process.env.REPORT_DEFAULT_TEMPLATE || 'report-default-template.pdf' %>
+
+schedule:
+  create-act: # создание актов и отправка клиентам
+    cronTime: <%= process.env.ACT_CREATE_CRON || '0 0 10 1 * *' %>
+    name: 'ActCreateCron'
+    day-of-month: <%= process.env.ACT_CREATE_DATE_OF_MONTH || 'last' %>
+    time: <%= process.env.ACT_CREATE_TIME || '23:59:59' %>
+    act-limit: 20
+    delays:
+      between-events: 100 # задержка между евентами (мс)
+      between-batch: 3000 # задержка между батчами (мс)
+  act-auto-sign: # автоподписание актов
+    cronTime: <%= process.env.ACT_AUTOSIGN_CRON || '0 0 10 * * *' %>
+    name: 'ActAutoSignCron'
+    auto-sign-days-delay: 5 # через сколько дней авто подписание акта
+    auto-sign-limit: 20
+  send-client-planned-payments: # Отправка запланированных платежей (меняет статус платежей)
+    cronTime: <%= process.env.CLIENT_PLANNED_PAYMENTS_CRON || '10 1/5 10-18/1 * * *' %>
+    name: 'SendPlannedClientPayments'
+    payments-limit: 20
+  send-client-expire-payments: # Отправка информации о просрочке платежа
+    cronTime: <%= process.env.CLIENT_EXPIRE_PAYMENTS_CRON || '0 0 12 * * *' %> # сколько раз в день запустится столько и напомнит !!!
+    name: 'SendExpireClientPayments'
+    delays:
+      count-days: 3 # сколько дней напоминаем про платеж клиенту
+      min-expire-days: 2 # сколько дней даем на оплату не напоминая
+      between-events: 100 # задержка между евентами (мс)
+      between-batch: 3000 # задержка между батчами (мс)
+    payments-limit: 20
+  send-cashier-expire-payments: # Отправка информации о просрочке платежа Кассиру (меняет статус платежей)
+    cronTime: <%= process.env.CASHIER_EXPIRE_PAYMENTS_CRON || '0 30 14 * * *' %>
+    name: 'SendExpireCashierPayments'
+    delays:
+      count-days: 60 # сколько дней начиная с min-expire-days еще взять в запрос
+      min-expire-days: 4 # сколько дней ждем до сообщения
+      between-events: 100 # задержка между евентами (мс)
+      between-batch: 3000 # задержка между батчами (мс)
+    payments-limit: 20
+  outbox-events: # Переобработка проблемных эвентов
+    cronTime: <%= process.env.OUTBOX_EVENTS_CRON || '10 1/5 10-18/1 * * *' %>
+    name: 'OutboxEventsProcessing'
+    events-limit: 20
+
+swagger:
+  path: '/api'
+  jsonPath: '/api-json'
+  title: <%= process.env.SWAGGER_TITLE %>
+  description: <%= process.env.SWAGGER_DESC %>
+
+s3:
+  region: <%= process.env.S3_REGION || 'ru-central1' %>
+  useSSL: <%= process.env.S3_USE_SSL || false %>
+  endPoint: <%= process.env.S3_HOST?.replace(/^https?:\/\//, '') || 'fedorichev.sknt.ru' %>
+  accessKey: <%= process.env.S3_ACCESS_KEY_ID || 'minioadmin' %>
+  secretKey: <%= process.env.S3_SECRET_ACCESS_KEY_ID || 'minioadmin' %>
+  forcePathStyle: true
+  expire-in-links-seconds: <%= process.env.S3_LINK_TIME_EXPIRE || 60 %>
+  buckets:
+    offer: <%= process.env.S3_OFFERS_BUCKET || 'billing-navigator-offers' %>
+    act: <%= process.env.S3_ACTS_BUCKET || 'billing-navigator-acts' %>
+    templates: <%= process.env.S3_TEMPLATES_BUCKET || 'billing-navigator-templates' %>
+
+database:
+  mongo:
+    url: <%= process.env.MONGO_DB_URL %>
+  psql:
+    type: 'postgres'
+    host: <%= process.env.PG_HOST %>
+    port: <%= process.env.PG_PORT %>
+    username: <%= process.env.PG_USERNAME %>
+    password: <%= process.env.PG_PASSWORD %>
+    database: <%= process.env.PG_DATABASE %>
+    schema: <%= process.env.PG_SCHEMA %>
+    synchronize: false
+    migrationsRun: true
+#    redis:
+#        url: <%= process.env.REDIS_URL %>
+#        password: <%= process.env.REDIS_PASSWORD %>
+#        username: <%= process.env.REDIS_USERNAME %>
+
+api:
+  http:
+    pay:
+      host: <%= process.env.PAY_HOST || 'http://localhost:9000' %>
+      secret: <%= process.env.PAY_SECRET || 'secret' %>
+      args:
+        retail-product-type: <%= process.env.PAY_RETAIL_PRODUCT_TYPE || 'PREPAYMENT' %>
+    cashier:
+      host: <%= process.env.CASHIER_HOST || 'http://localhost:4000' %>
+    word-to-pdf-converter:
+      host: <%= process.env.WORD_TO_PDF_HOST || 'http://localhost:3001' %>
+
+local:
+  retail-config-init: <%= process.env.RETAIL_CONFIG_INIT || false %>
